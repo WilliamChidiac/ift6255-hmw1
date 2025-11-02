@@ -3,6 +3,8 @@ import argparse
 import subprocess
 import re
 
+QRELS_FILE = ["topics.1-50.txt", "topics.51-100.txt", "topics.101-150.txt"]
+
 def configure_retrieval(index_path, queries_path, model, results_path, stemmer, use_stopwords, stopwords_path):
     """
     Configures Terrier for retrieval by creating a terrier.properties file from scratch.
@@ -66,7 +68,7 @@ trec.encoding=UTF-8
 #query tags specification
 TrecQueryTags.doctag=TOP
 TrecQueryTags.idtag=NUM
-TrecQueryTags.process=TOP,NUM,TITLE
+TrecQueryTags.process=TOP,NUM,DOM,TITLE
 TrecQueryTags.skip=DESC,NARR
 
 """
@@ -84,13 +86,13 @@ TrecQueryTags.skip=DESC,NARR
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Configure and run Terrier for retrieval.")
-    parser.add_argument('--index_path', type=str, required=True,
+    parser.add_argument('--index_path', type=str,
                         help='Path to the Terrier index directory.')
-    parser.add_argument('--queries_file', type=str, required=True,
-                        help='Path to the TREC-formatted queries file.')
+    parser.add_argument('--queries_folder', type=str, default='../../data/queries',
+                        help='Path to the folder containing TREC-formatted queries files.')
     parser.add_argument('--model', type=str, default='BM25',
                         help='The retrieval model to use (e.g., BM25, DPH, TF_IDF).')
-    parser.add_argument('--stemmer', type=str, required=True, choices=['porter', 'weakporter', 'krovetz'],
+    parser.add_argument('--stemmer', type=str, required=True, choices=['porter', 'weakporter', 'none'],
                         help='The stemmer that was used to build the index.')
     parser.add_argument('--use_stopwords', action='store_true',
                         help='Specify if stopwords were used to build the index.')
@@ -100,14 +102,18 @@ if __name__ == '__main__':
     script_dir = os.path.dirname(__file__)
     
     # 1. Validate paths
-    index_path_abs = os.path.abspath(os.path.join(script_dir, args.index_path))
-    queries_file_abs = os.path.abspath(os.path.join(script_dir, args.queries_file))
+    if args.index_path:
+        index_path_abs = os.path.abspath(os.path.join(script_dir, args.index_path))
+    else:
+        index_name = f'with_stemming_{args.stemmer}_{"with_stopwords" if args.use_stopwords else "no_stopwords"}'
+        index_path_abs = os.path.abspath(os.path.join(script_dir, 'index', index_name))
+    queries_folder_abs = os.path.abspath(os.path.join(script_dir, args.queries_folder))
 
     if not os.path.exists(index_path_abs):
         print(f"Error: Index not found at '{index_path_abs}'")
         exit(1)
-    if not os.path.exists(queries_file_abs):
-        print(f"Error: Queries file not found at '{queries_file_abs}'")
+    if not os.path.exists(queries_folder_abs):
+        print(f"Error: Queries folder not found at '{queries_folder_abs}'")
         exit(1)
 
     # 2. Determine stemmer class and stopwords path for pipeline reconstruction
@@ -127,37 +133,40 @@ if __name__ == '__main__':
     results_dir = os.path.join(script_dir, 'results', index_name, args.model)
     os.makedirs(results_dir, exist_ok=True)
 
-    query_filename = os.path.basename(queries_file_abs)
-    match = re.search(r'\.(\d+-\d+)\.txt$', query_filename)
-    if match:
-        query_range = match.group(1)
-        results_filename = f'results.{query_range}.txt'
-    else:
-        results_filename = f'results_{os.path.splitext(query_filename)[0]}.txt'
-    
-    results_path_abs = os.path.join(results_dir, results_filename)
+    queries_files_abs = [os.path.join(queries_folder_abs, f) for f in QRELS_FILE]
+    for queries_file_abs in queries_files_abs:
+        print(f"\nProcessing queries file: {queries_file_abs}")
+        query_filename = os.path.basename(queries_file_abs)
+        match = re.search(r'\.(\d+-\d+)\.txt$', query_filename)
+        if match:
+            query_range = match.group(1)
+            results_filename = f'results.{query_range}.txt'
+        else:
+            results_filename = f'results_{os.path.splitext(query_filename)[0]}.txt'
 
-    # 4. Configure Terrier for retrieval
-    configure_retrieval(
-        index_path=index_path_abs,
-        queries_path=queries_file_abs,
-        model=args.model,
-        results_path=results_path_abs,
-        stemmer=stemmer_class,
-        use_stopwords=args.use_stopwords,
-        stopwords_path=stopwords_file_path_abs
-    )
-    print("Terrier configured for retrieval.")
-    print(f"Using index: {index_path_abs}")
-    print(f"Results will be saved to: {results_path_abs}")
+        results_path_abs = os.path.join(results_dir, results_filename)
 
-    # 5. Run batch retrieval
-    print("\nStarting Terrier retrieval process...")
-    terrier_executable = os.path.join(script_dir, 'terrier-project-5.5', 'bin', 'terrier')
-    try:
-        subprocess.run([terrier_executable, 'batchretrieval'], check=True)
-        print("\nRetrieval completed successfully!")
-    except subprocess.CalledProcessError as e:
-        print(f"\nAn error occurred during retrieval: {e}")
-    except FileNotFoundError:
-        print(f"\nError: Could not find the Terrier executable at {terrier_executable}")
+        # 4. Configure Terrier for retrieval
+        configure_retrieval(
+            index_path=index_path_abs,
+            queries_path=queries_file_abs,
+            model=args.model,
+            results_path=results_path_abs,
+            stemmer=stemmer_class,
+            use_stopwords=args.use_stopwords,
+            stopwords_path=stopwords_file_path_abs
+        )
+        print("Terrier configured for retrieval.")
+        print(f"Using index: {index_path_abs}")
+        print(f"Results will be saved to: {results_path_abs}")
+
+        # 5. Run batch retrieval
+        print("\nStarting Terrier retrieval process...")
+        terrier_executable = os.path.join(script_dir, 'terrier-project-5.5', 'bin', 'terrier')
+        try:
+            subprocess.run([terrier_executable, 'batchretrieval'], check=True)
+            print("\nRetrieval completed successfully!")
+        except subprocess.CalledProcessError as e:
+            print(f"\nAn error occurred during retrieval: {e}")
+        except FileNotFoundError:
+            print(f"\nError: Could not find the Terrier executable at {terrier_executable}")

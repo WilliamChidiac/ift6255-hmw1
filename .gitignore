@@ -1,3 +1,9 @@
 .venv/
+__pycache__/
+
 index/
 results/
+evaluation_results/
+
+# Ignore specific scripts
+terrier.properties
