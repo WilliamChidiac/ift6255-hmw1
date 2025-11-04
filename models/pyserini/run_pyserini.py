@@ -169,7 +169,7 @@ def main():
         print("Running all indexing and searching configurations...")
         for stemmer_choice in ['porter', 'krovetz', 'none']:
             for stopwords_choice in [str(STOPWORDS_PATH), 'none']:
-                current_stemmer = stemmer_choice if stemmer_choice != 'none' else None
+                current_stemmer = stemmer_choice 
                 current_stopwords = stopwords_choice if stopwords_choice != 'none' else None
                 if args.index:
                     run_config(
