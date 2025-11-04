@@ -2,17 +2,18 @@ import os
 import argparse
 import subprocess
 import re
+from pathlib import Path
 
-def run_evaluation(results_dir, qrels_dir, output_dir):
+def run_evaluation(results_dir: Path, qrels_dir: Path, output_dir: Path):
     """
     Runs trec_eval on all result files in a directory, matching them
     with the corresponding qrels file, and saves the output to a
     structured directory.
     """
-    terrier_base_path = os.path.join(os.path.dirname(__file__), 'terrier-project-5.5')
-    trec_eval_executable = os.path.join(terrier_base_path, 'bin', 'trec_eval')
+    terrier_base_path = Path(__file__).parent / 'terrier-project-5.5'
+    trec_eval_executable = terrier_base_path / 'bin' / 'trec_eval'
 
-    if not os.path.exists(trec_eval_executable):
+    if not trec_eval_executable.exists():
         print(f"Error: trec_eval not found at {trec_eval_executable}")
         return
 
@@ -39,9 +40,9 @@ def run_evaluation(results_dir, qrels_dir, output_dir):
                 if "no_stemming" in stem_stop_info:
                     stemming_method = "no_stemming"
                 else:
-                    stemmer_match = re.search(r'with_stemming_(\w+)', stem_stop_info)
+                    stemmer_match = re.search(r'with_stemming_(\w+)_', stem_stop_info)
                     if stemmer_match:
-                        stemming_method = stemmer_match.group(1)
+                        stemming_method = stemmer_match.group(1).split('_')[0]
                     else:
                         stemming_method = "unknown_stemmer"
 
@@ -49,7 +50,7 @@ def run_evaluation(results_dir, qrels_dir, output_dir):
                 new_output_dir = os.path.join(output_dir, stopwords_or_not, stemming_method, model)
                 os.makedirs(new_output_dir, exist_ok=True)
                 
-                output_filename = f'terrier_evaluation.{query_range}.txt'
+                output_filename = f'terrier_Desc_Narr_evaluation.{query_range}.txt'
                 output_file_path = os.path.join(new_output_dir, output_filename)
 
                 # Construct the expected qrels filename and path

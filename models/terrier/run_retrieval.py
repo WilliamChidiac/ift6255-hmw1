@@ -3,7 +3,7 @@ import argparse
 import subprocess
 import re
 
-QRELS_FILE = ["topics.1-50.txt", "topics.51-100.txt", "topics.101-150.txt"]
+QUERIES_FILE = ["topics.1-50.trec", "topics.51-100.trec", "topics.101-150.trec"]
 
 def configure_retrieval(index_path, queries_path, model, results_path, stemmer, use_stopwords, stopwords_path):
     """
@@ -68,8 +68,8 @@ trec.encoding=UTF-8
 #query tags specification
 TrecQueryTags.doctag=TOP
 TrecQueryTags.idtag=NUM
-TrecQueryTags.process=TOP,NUM,DOM,TITLE
-TrecQueryTags.skip=DESC,NARR
+TrecQueryTags.process=TOP,NUM,DOM,TITLE,DESC,NARR
+TrecQueryTags.skip=
 
 """
 
@@ -133,7 +133,7 @@ if __name__ == '__main__':
     results_dir = os.path.join(script_dir, 'results', index_name, args.model)
     os.makedirs(results_dir, exist_ok=True)
 
-    queries_files_abs = [os.path.join(queries_folder_abs, f) for f in QRELS_FILE]
+    queries_files_abs = [os.path.join(queries_folder_abs, f) for f in QUERIES_FILE]
     for queries_file_abs in queries_files_abs:
         print(f"\nProcessing queries file: {queries_file_abs}")
         query_filename = os.path.basename(queries_file_abs)
